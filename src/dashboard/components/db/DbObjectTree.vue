@@ -43,7 +43,7 @@
               <div v-if="objectsOf(db.name, group.kind).length === 0" class="db-row-empty t3">—</div>
             </div>
           </div>
-          <div v-if="isLoading(db.name)" class="db-row-empty t3">加载中…</div>
+          <div v-if="isDbLoading(db.name)" class="db-row-empty t3">加载中…</div>
         </div>
       </div>
       <div v-if="databases.length === 0" class="db-row-empty t3">未找到库</div>
@@ -158,7 +158,7 @@ function isGroupOpen(database: string, kind: DbObjectKind): boolean {
   return expandedGroups.value.includes(`${database}::${kind}`);
 }
 
-function isLoading(database: string): boolean {
+function isDbLoading(database: string): boolean {
   return props.isLoading?.(database) === true;
 }
 

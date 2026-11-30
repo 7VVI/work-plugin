@@ -14,5 +14,5 @@ export function toCsv(result: DbQueryOutcome | null): string {
     result.columns.map(col => escapeCell(col.name as DbCell)).join(','),
     ...result.rows.map(row => row.map(escapeCell).join(',')),
   ];
-  return `﻿${lines.join('\r\n')}`;
+  return `\uFEFF${lines.join('\r\n')}`;
 }
