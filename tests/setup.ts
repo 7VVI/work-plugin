@@ -50,18 +50,17 @@ function wrapSubtle(subtle: SubtleCrypto): SubtleCrypto {
   } as SubtleCrypto;
 }
 
-// jsdom 环境没有 crypto.subtle，图片资源哈希依赖它
-if (!globalThis.crypto?.subtle) {
-  Object.defineProperty(globalThis, 'crypto', {
-    value: {
-      subtle: wrapSubtle(webcrypto.subtle),
-      getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
-      randomUUID: webcrypto.randomUUID.bind(webcrypto),
-    },
-    configurable: true,
-    writable: true,
-  });
-}
+// jsdom 环境没有可用的 crypto.subtle；即使 Node 20+ 暴露了 globalThis.crypto.subtle，
+// 它也要求同 realm 的 BufferSource。统一替换成 Node WebCrypto，并在调用前复制参数。
+Object.defineProperty(globalThis, 'crypto', {
+  value: {
+    subtle: wrapSubtle(webcrypto.subtle),
+    getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+    randomUUID: webcrypto.randomUUID.bind(webcrypto),
+  },
+  configurable: true,
+  writable: true,
+});
 
 // Stub BroadcastChannel to avoid Node.js Event type validation errors.
 // Dexie uses BroadcastChannel for cross-tab sync, which isn't needed in tests.
