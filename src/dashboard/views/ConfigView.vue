@@ -42,14 +42,15 @@
                 </template>
                 <template v-else>
                   <span class="tree-node-name" :class="{ active: p.id === store.selectedProjectId }">{{ p.name }}</span>
+                  <button class="ibtn ibtn-tiny tree-act" title="重命名" @click.stop="startRenameProject(p)">
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button class="ibtn ibtn-tiny danger tree-act" title="删除" @click.stop="onDeleteProject(p.id)">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                  <!-- 数量放最后，与右侧对齐 -->
                   <span class="tree-count">{{ store.configCounts[p.id] ?? 0 }}</span>
                 </template>
-                <button class="ibtn ibtn-tiny tree-act" title="重命名" @click.stop="startRenameProject(p)">
-                  <i class="fa-solid fa-pen"></i>
-                </button>
-                <button class="ibtn ibtn-tiny danger tree-act" title="删除" @click.stop="onDeleteProject(p.id)">
-                  <i class="fa-solid fa-xmark"></i>
-                </button>
               </div>
               <!-- 展开的配置子节点 -->
               <Transition name="tree-expand">
@@ -90,13 +91,14 @@
                       </template>
                       <template v-else>
                         <span class="tree-config-name" @dblclick.stop="startRenameConfig(c)" title="双击重命名">{{ c.name }}</span>
-                        <span class="tree-count">{{ c.fields.length }}</span>
                         <button class="ibtn ibtn-tiny tree-copy-act" title="复制所有字段" @click.stop="onCopyConfig(c)">
                           <i class="fa-regular fa-copy"></i>
                         </button>
                         <button class="ibtn ibtn-tiny danger tree-copy-act" title="删除配置" @click.stop="onDeleteConfig(c.id)">
                           <i class="fa-solid fa-xmark"></i>
                         </button>
+                        <!-- 数量放最后，与右侧对齐 -->
+                        <span class="tree-count">{{ c.fields.length }}</span>
                       </template>
                     </div>
                     <div v-if="localConfigs[p.id].length === 0" class="tree-config-empty t3">

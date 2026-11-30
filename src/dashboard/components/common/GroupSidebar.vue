@@ -47,13 +47,14 @@
             </template>
             <template v-else>
               <span class="group-name" @dblclick.stop="startRename(g)" title="双击重命名">{{ g.name }}</span>
-              <span class="group-count t3">{{ countOf(g.id) }}</span>
               <button class="ibtn ibtn-mini group-act" title="重命名" @click.stop="startRename(g)">
                 <i class="fa-solid fa-pen"></i>
               </button>
               <button class="ibtn ibtn-mini danger group-act" title="删除分组" @click.stop="onDelete(g)">
                 <i class="fa-solid fa-xmark"></i>
               </button>
+              <!-- 数量放最后，与「全部/未分组」两行的计数对齐 -->
+              <span class="group-count t3">{{ countOf(g.id) }}</span>
             </template>
           </div>
         </VueDraggable>
@@ -304,6 +305,7 @@ async function onDelete(g: Group) {
 }
 .group-name {
   flex: 1;
+  min-width: 0;
   font-size: 13px;
   font-weight: var(--font-medium);
   white-space: nowrap;
