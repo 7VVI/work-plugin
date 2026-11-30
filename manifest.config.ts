@@ -34,6 +34,9 @@ export default defineManifest({
       matches: ['<all_urls>'],
       js: ['src/content/index.ts'],
       run_at: 'document_idle',
+      // 登录表单可能嵌在 iframe 里；background 会按 frameId 定向回填，
+      // 避免用顶层页面的账号误填其他 iframe。
+      all_frames: true,
     },
   ],
   commands: {

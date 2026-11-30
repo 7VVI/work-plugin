@@ -96,6 +96,17 @@ describe('urlMatchScore', () => {
     expect(urlMatchesSystem('https://example.com.evil.com/login', 'https://example.com')).toBe(false);
   });
 
+  it('保存带 www 前缀时仍能匹配不带 www 的登录页，反之亦然', () => {
+    expect(urlMatchesSystem('https://example.com/login', 'https://www.example.com')).toBe(true);
+    expect(urlMatchesSystem('https://www.example.com/login', 'https://example.com')).toBe(true);
+    expect(urlMatchScore('https://example.com/login', 'https://www.example.com')).toBeGreaterThan(0);
+  });
+
+  it('www 前缀的宽松匹配不会被伪造域名绕过', () => {
+    expect(urlMatchesSystem('https://www.example.com.evil.com/login', 'https://example.com')).toBe(false);
+    expect(urlMatchesSystem('https://example.com.evil.com/login', 'https://www.example.com')).toBe(false);
+  });
+
   it('非法 URL 不匹配', () => {
     expect(urlMatchesSystem('not a url', 'https://example.com')).toBe(false);
   });
@@ -110,6 +121,11 @@ describe('hostMatchesSystem', () => {
   it('端口不同、域名不同都不算同站', () => {
     expect(hostMatchesSystem('http://localhost:3000/login', 'http://localhost:8080')).toBe(false);
     expect(hostMatchesSystem('https://a.example.com/login', 'https://example.com')).toBe(false);
+  });
+
+  it('www 前缀差异视为同站', () => {
+    expect(hostMatchesSystem('https://example.com/user/login', 'https://www.example.com/system/user')).toBe(true);
+    expect(hostMatchesSystem('https://www.example.com/user/login', 'https://example.com/system/user')).toBe(true);
   });
 
   it('http/https 跨协议仍算同站，其他协议不算', () => {

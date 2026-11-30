@@ -71,10 +71,26 @@ async function decryptedAccounts(system: System): Promise<AccountMatch[]> {
 }
 
 export interface FillResolution {
-  /** 可以直接填充的账号（系统唯一时的默认账号） */
+  /** 可以直接填充的账号（唯一账号，或多账号时的默认账号） */
   autoFill: AccountMatch | null;
-  /** 需要用户选择时的候选账号（无默认账号或多个系统并列匹配） */
+  /** 候选账号；长度大于 1 时内容脚本展示账号选择面板 */
   picker: AccountMatch[];
+}
+
+export interface CandidateResolution {
+  /** 与当前 URL 匹配的系统（可能多个并列） */
+  systems: System[];
+  /** 这些系统下可解密的全部账号 */
+  accounts: AccountMatch[];
+}
+
+async function findCandidates(url: string): Promise<CandidateResolution> {
+  const systems = await findBestSystems(url);
+  const accounts: AccountMatch[] = [];
+  for (const system of systems) {
+    accounts.push(...await decryptedAccounts(system));
+  }
+  return { systems, accounts };
 }
 
 async function resolveForUrl(url: string): Promise<FillResolution> {
@@ -86,15 +102,18 @@ async function resolveForUrl(url: string): Promise<FillResolution> {
     accounts.push(...await decryptedAccounts(system));
   }
 
-  // 多个系统同样精确：不能替用户猜项目，交给选择器
+  if (accounts.length === 0) return { autoFill: null, picker: [] };
+
+  // 多个系统同样精确：不能替用户猜项目，即使只有一个账号也交给选择器
   if (systems.length > 1) {
     return { autoFill: null, picker: accounts };
   }
 
-  const defaultAccount = accounts.find(m => m.account.isDefault);
-  if (defaultAccount) return { autoFill: defaultAccount, picker: [] };
   if (accounts.length === 1) return { autoFill: accounts[0], picker: [] };
-  return { autoFill: null, picker: accounts };
+
+  // 多账号：仍然自动填充默认账号，同时把全部账号作为候选交给选择面板，
+  // 用户可以在默认账号之外快速切换成其他账号。
+  return { autoFill: accounts.find(m => m.account.isDefault) ?? null, picker: accounts };
 }
 
 export const autoFillService = {
@@ -112,12 +131,15 @@ export const autoFillService = {
    * 供手动填充选择器让用户明确选择要填哪个项目。
    */
   async findAccountsForUrl(url: string): Promise<AccountMatch[]> {
-    const systems = await findBestSystems(url);
-    const matches: AccountMatch[] = [];
-    for (const system of systems) {
-      matches.push(...await decryptedAccounts(system));
-    }
-    return matches;
+    return (await findCandidates(url)).accounts;
+  },
+
+  /**
+   * 同时返回匹配到的系统与账号，供内容脚本判断“未匹配到系统 / 系统无账号 /
+   * 保险库锁定”等状态，而不是静默地什么都不显示。
+   */
+  async findCandidatesForUrl(url: string): Promise<CandidateResolution> {
+    return findCandidates(url);
   },
 
   /**
@@ -129,8 +151,10 @@ export const autoFillService = {
   },
 
   /**
-   * 手动填充入口：有默认账号时直接填默认账号，只有无默认账号
-   * 或多个系统并列匹配时才返回候选列表交给用户选择。
+   * 自动填充 / 手动填充的统一解析入口：
+   * - 只有一个账号：直接返回该账号；
+   * - 多账号且配置了默认账号：返回默认账号，同时返回全部候选供面板切换；
+   * - 多账号且没有默认账号，或多个系统并列匹配：只返回候选列表，由用户选择。
    */
   async resolveForUrl(url: string): Promise<FillResolution> {
     return resolveForUrl(url);

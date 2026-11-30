@@ -181,9 +181,8 @@ describe('autoFillService', () => {
   });
 
   describe('resolveForUrl', () => {
-    it('唯一系统有多个账号时直接返回默认账号，不展示账号选择列表', async () => {
+    it('唯一系统只有一个账号时直接自动填充，不展示选择列表', async () => {
       const systemId = await addSystem('App', 'https://example.com/app', 0);
-      await addAccount(systemId, 'other', 'other-password', false);
       await addAccount(systemId, 'admin', 'app-password', true);
 
       const resolution = await autoFillService.resolveForUrl('https://example.com/app/login');
@@ -191,7 +190,17 @@ describe('autoFillService', () => {
       expect(resolution.picker).toEqual([]);
     });
 
-    it('唯一系统有多个账号但没有默认账号时交给用户选择', async () => {
+    it('唯一系统有多个账号时既返回默认账号自动填充，也返回全部候选供面板切换', async () => {
+      const systemId = await addSystem('App', 'https://example.com/app', 0);
+      await addAccount(systemId, 'other', 'other-password', false);
+      await addAccount(systemId, 'admin', 'app-password', true);
+
+      const resolution = await autoFillService.resolveForUrl('https://example.com/app/login');
+      expect(resolution.autoFill?.account.username).toBe('admin');
+      expect(resolution.picker.map(m => m.account.username)).toEqual(['admin', 'other']);
+    });
+
+    it('唯一系统有多个账号但没有默认账号时只交给用户选择', async () => {
       const systemId = await addSystem('App', 'https://example.com/app', 0);
       await addAccount(systemId, 'user1', 'password-1', false);
       await addAccount(systemId, 'user2', 'password-2', false);
@@ -199,6 +208,14 @@ describe('autoFillService', () => {
       const resolution = await autoFillService.resolveForUrl('https://example.com/app/login');
       expect(resolution.autoFill).toBeNull();
       expect(resolution.picker.map(m => m.account.username).sort()).toEqual(['user1', 'user2']);
+    });
+
+    it('没有账号时返回空结果', async () => {
+      await addSystem('App', 'https://example.com/app', 0);
+
+      const resolution = await autoFillService.resolveForUrl('https://example.com/app/login');
+      expect(resolution.autoFill).toBeNull();
+      expect(resolution.picker).toEqual([]);
     });
 
     it('多个系统并列匹配时交给用户选择，不自动填默认账号', async () => {
@@ -210,6 +227,16 @@ describe('autoFillService', () => {
       const resolution = await autoFillService.resolveForUrl('https://example.com/login');
       expect(resolution.autoFill).toBeNull();
       expect(resolution.picker.map(m => m.account.username)).toEqual(['usera', 'userb']);
+    });
+
+    it('多个系统并列匹配时，即使只有一个账号也不自动填', async () => {
+      const a = await addSystem('Project A', 'https://example.com', 0);
+      await addSystem('Project B', 'https://example.com', 1);
+      await addAccount(a, 'usera', 'password-a');
+
+      const resolution = await autoFillService.resolveForUrl('https://example.com/login');
+      expect(resolution.autoFill).toBeNull();
+      expect(resolution.picker.map(m => m.account.username)).toEqual(['usera']);
     });
 
     it('存在多个默认账号时取创建时间最早的一个', async () => {
@@ -237,6 +264,7 @@ describe('autoFillService', () => {
 
       const resolution = await autoFillService.resolveForUrl('https://example.com/app/login');
       expect(resolution.autoFill?.account.username).toBe('early');
+      expect(resolution.picker.map(m => m.account.username)).toEqual(['early', 'late']);
     });
   });
 

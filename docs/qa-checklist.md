@@ -48,9 +48,20 @@
 - [ ] Navigate to that URL in a tab
 - [ ] Badge "★" appears on extension icon
 - [ ] Press Ctrl+Shift+L: form fills
-- [ ] Multiple accounts with a default: default account fills directly
-- [ ] Multiple accounts without a default: picker appears
-- [ ] Multiple equally matched systems: picker appears
+- [ ] Single account: fills directly and still shows a one-item confirmation panel
+- [ ] Multiple accounts with a default: default fills, picker appears anchored under the field
+- [ ] Multiple accounts without a default: picker appears without guessing an account
+- [ ] Picker item click replaces both username and password
+- [ ] Picker search filters by username / role / system
+- [ ] Picker keyboard: ↑↓ move, Enter fills, Esc closes
+- [ ] Key button at the right of the username/password field toggles the picker
+- [ ] Multiple equally matched systems: picker shows system badges
+- [ ] Recently used account is listed first and marked as default when applicable
+- [ ] Master password locked: panel explains the vault is locked and opens Dock settings
+- [ ] No matching system / system without accounts: panel explains why and opens Dock
+- [ ] Login form inside an iframe: panel appears inside the iframe with that frame's accounts
+- [ ] Field focused while vault is locked: key button is still visible
+- [ ] Reload the login page: auto-fill runs again but never overwrites typed values
 - [ ] Right-click > "自动填充账号密码"
 
 ## Context Menus

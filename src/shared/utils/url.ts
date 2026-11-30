@@ -63,10 +63,21 @@ function savedQueryMatches(target: URL, saved: URL): boolean {
 }
 
 /**
+ * 比较站点 host（含端口）。
+ * 很多系统地址会带/不带 www. 前缀，两者视为同一站点，
+ * 避免保存 https://www.example.com 后登录页 https://example.com 匹配不到。
+ */
+function sameHost(a: URL, b: URL): boolean {
+  if (a.host === b.host) return true;
+  const stripWww = (host: string) => (host.startsWith('www.') ? host.slice(4) : host);
+  return stripWww(a.host) === stripWww(b.host);
+}
+
+/**
  * 返回系统 URL 与标签页 URL 的匹配详情，null 表示不匹配。
  *
  * 匹配规则：
- *   - host（hostname + 端口）必须完全一致，避免同 IP 不同端口互相误匹配；
+ *   - host（hostname + 端口）必须完全一致（忽略 www. 前缀差异），避免同 IP 不同端口互相误匹配；
  *   - 路径按段边界匹配，保存的路径越深得分越高；
  *   - 保存了 hash 路由（#/app）时要求标签页 hash 路由同样匹配；
  *   - http/https 视为同站但仍标记协议，查询参数/scheme 仅在得分并列时区分。
@@ -76,7 +87,7 @@ export function matchUrl(tabUrl: string, systemUrl: string): UrlMatchDetail | nu
     const target = new URL(tabUrl);
     const saved = new URL(systemUrl);
 
-    if (target.host !== saved.host) return null;
+    if (!sameHost(target, saved)) return null;
 
     const httpLike = isHttpLike(target) && isHttpLike(saved);
     if (!httpLike && target.protocol !== saved.protocol) return null;
@@ -129,7 +140,7 @@ export function hostMatchesSystem(tabUrl: string, systemUrl: string): boolean {
   try {
     const target = new URL(tabUrl);
     const saved = new URL(systemUrl);
-    if (target.host !== saved.host) return false;
+    if (!sameHost(target, saved)) return false;
     const httpLike = isHttpLike(target) && isHttpLike(saved);
     return httpLike || target.protocol === saved.protocol;
   } catch {

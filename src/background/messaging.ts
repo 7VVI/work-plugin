@@ -2,8 +2,9 @@ import { autoFillService } from '../shared/services/autoFillService';
 import { recentRepo } from '../shared/db/repositories/recentRepo';
 import { cryptoService } from '../shared/services/cryptoService';
 import { cryptoSession } from '../shared/crypto/session';
-import type { Message, MessageResponse, AutoFillPayload } from '../shared/types/messages';
+import type { Message, MessageResponse } from '../shared/types/messages';
 import { tryAutoFillTab } from './tabMonitor';
+import { ensureCryptoKeyRestored, persistCryptoKey } from './cryptoPersistence';
 
 export function setupMessaging() {
   chrome.runtime.onMessage.addListener((msg: Message, sender, sendResponse) => {
@@ -15,9 +16,20 @@ export function setupMessaging() {
 }
 
 async function handleMessage(msg: Message, _sender: chrome.runtime.MessageSender): Promise<unknown> {
+  // Service Worker 可能刚从空闲中被唤醒，先恢复主密码密钥再处理请求
+  await ensureCryptoKeyRestored();
+
   switch (msg.type) {
-    case 'GET_MATCHING_ACCOUNTS':
-      return { accounts: await autoFillService.findAccountsForUrl(msg.url) };
+    case 'GET_MATCHING_ACCOUNTS': {
+      const { systems, accounts } = await autoFillService.findCandidatesForUrl(msg.url);
+      const locked = await cryptoService.isEnabled() && !cryptoService.isUnlocked();
+      return {
+        accounts,
+        matched: systems.length > 0,
+        locked,
+        systemNames: systems.map(system => system.name),
+      };
+    }
     case 'GET_SYSTEM_FOR_URL':
       return { system: await autoFillService.findSystemByUrl(msg.url) };
     case 'RECORD_ACCESS':
@@ -26,15 +38,22 @@ async function handleMessage(msg: Message, _sender: chrome.runtime.MessageSender
     case 'PAGE_HAS_LOGIN_FORM': {
       // Content script detected a login form - trigger auto-fill if not already done
       const tabId = _sender.tab?.id;
-      const tabUrl = _sender.tab?.url;
+      const tabUrl = _sender.url ?? _sender.tab?.url;
+      const frameId = _sender.frameId ?? 0;
       if (tabId && tabUrl) {
-        // 与 tabMonitor 共用统一的去重/URL 校验/重试逻辑
-        await tryAutoFillTab(tabId, tabUrl);
+        // 与 tabMonitor 共用统一的去重/URL 校验/重试逻辑；iframe 内登录表单定向回填
+        await tryAutoFillTab(tabId, tabUrl, frameId);
       }
+      return { ok: true };
+    }
+    case 'OPEN_DASHBOARD': {
+      const hash = msg.hash && /^#\/[a-z0-9/?=&_-]*$/i.test(msg.hash) ? msg.hash : '';
+      await chrome.tabs.create({ url: `${chrome.runtime.getURL('dashboard.html')}${hash}` });
       return { ok: true };
     }
     case 'CRYPTO_KEY_SYNC':
       await cryptoService.setKeyFromBackground(msg.keyBytes);
+      await persistCryptoKey(msg.keyBytes);
       chrome.alarms.create('crypto-lock', { delayInMinutes: 5 });
       return { ok: true };
     case 'CRYPTO_ACTIVITY':
@@ -53,19 +72,19 @@ async function handleMessage(msg: Message, _sender: chrome.runtime.MessageSender
 }
 
 export async function triggerAutoFillFromCommand(tab: chrome.tabs.Tab) {
-  const { autoFill, picker } = await autoFillService.resolveForUrl(tab.url!);
-  const payload: AutoFillPayload | null = autoFill
-    ? { systemId: autoFill.systemId, systemName: autoFill.systemName, account: autoFill.account }
-    : picker.length > 0
-      ? { picker }
-      : null;
-  if (!payload) return;
-  await chrome.tabs.sendMessage(tab.id!, { type: 'AUTO_FILL', payload });
+  if (tab.id === undefined) return;
+  try {
+    // 广播给所有 frame：每个 frame 用自己的 URL 解析账号，跨域 iframe 不会被顶层账号误填
+    await chrome.tabs.sendMessage(tab.id, { type: 'TRIGGER_FILL' });
+  } catch {
+    // 页面尚未注入 content script（如 chrome:// 页面）时忽略
+  }
 }
 
 // Alarm handler for auto-lock
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'crypto-lock') {
+    await ensureCryptoKeyRestored();
     cryptoSession.lock();
     await chrome.storage.session.remove('cryptoKey');
   }
