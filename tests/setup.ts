@@ -1,11 +1,63 @@
 import 'fake-indexeddb/auto';
 import './mocks/chrome';
 import { webcrypto } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+
+/**
+ * jsdom 的 Blob/atob 会产生另一个 realm 的 ArrayBuffer/TypedArray，
+ * Node 20 的 WebCrypto 对跨 realm 输入校验更严格（ERR_INVALID_ARG_TYPE）。
+ * 测试里统一复制成 Node Buffer 再交给 WebCrypto。
+ */
+function toNodeSource(data: ArrayBuffer | ArrayBufferView): Buffer {
+  if (ArrayBuffer.isView(data)) {
+    return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return Buffer.from(data);
+}
+
+function wrapSubtle(subtle: SubtleCrypto): SubtleCrypto {
+  return {
+    digest: (algorithm, data) => subtle.digest(algorithm, toNodeSource(data)),
+    importKey: (format, keyData, algorithm, extractable, keyUsages) => {
+      const source = typeof keyData === 'object' && keyData !== null && !ArrayBuffer.isView(keyData)
+        && !(keyData instanceof ArrayBuffer)
+        ? keyData
+        : toNodeSource(keyData as ArrayBuffer | ArrayBufferView);
+      return subtle.importKey(format, source as BufferSource, algorithm, extractable, keyUsages);
+    },
+    deriveKey: (algorithm, baseKey, derivedKeyType, extractable, keyUsages) =>
+      subtle.deriveKey(
+        { ...(algorithm as Pbkdf2Params), salt: toNodeSource((algorithm as Pbkdf2Params).salt) },
+        baseKey,
+        derivedKeyType,
+        extractable,
+        keyUsages,
+      ),
+    deriveBits: (algorithm, baseKey, length) =>
+      subtle.deriveBits(
+        { ...(algorithm as Pbkdf2Params), salt: toNodeSource((algorithm as Pbkdf2Params).salt) },
+        baseKey,
+        length,
+      ),
+    encrypt: (algorithm, key, data) => subtle.encrypt(algorithm, key, toNodeSource(data)),
+    decrypt: (algorithm, key, data) => subtle.decrypt(algorithm, key, toNodeSource(data)),
+    exportKey: subtle.exportKey.bind(subtle),
+    generateKey: subtle.generateKey.bind(subtle),
+    sign: subtle.sign.bind(subtle),
+    verify: subtle.verify.bind(subtle),
+    wrapKey: subtle.wrapKey.bind(subtle),
+    unwrapKey: subtle.unwrapKey.bind(subtle),
+  } as SubtleCrypto;
+}
 
 // jsdom 环境没有 crypto.subtle，图片资源哈希依赖它
 if (!globalThis.crypto?.subtle) {
   Object.defineProperty(globalThis, 'crypto', {
-    value: webcrypto,
+    value: {
+      subtle: wrapSubtle(webcrypto.subtle),
+      getRandomValues: webcrypto.getRandomValues.bind(webcrypto),
+      randomUUID: webcrypto.randomUUID.bind(webcrypto),
+    },
     configurable: true,
     writable: true,
   });
