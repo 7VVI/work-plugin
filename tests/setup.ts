@@ -15,6 +15,14 @@ function toNodeSource(data: ArrayBuffer | ArrayBufferView): Buffer {
   return Buffer.from(data);
 }
 
+function normalizeAesParams(algorithm: AesGcmParams): AesGcmParams {
+  return {
+    ...algorithm,
+    iv: toNodeSource(algorithm.iv),
+    ...(algorithm.additionalData ? { additionalData: toNodeSource(algorithm.additionalData) } : {}),
+  };
+}
+
 function wrapSubtle(subtle: SubtleCrypto): SubtleCrypto {
   return {
     digest: (algorithm, data) => subtle.digest(algorithm, toNodeSource(data)),
@@ -39,8 +47,8 @@ function wrapSubtle(subtle: SubtleCrypto): SubtleCrypto {
         baseKey,
         length,
       ),
-    encrypt: (algorithm, key, data) => subtle.encrypt(algorithm, key, toNodeSource(data)),
-    decrypt: (algorithm, key, data) => subtle.decrypt(algorithm, key, toNodeSource(data)),
+    encrypt: (algorithm, key, data) => subtle.encrypt(normalizeAesParams(algorithm as AesGcmParams), key, toNodeSource(data)),
+    decrypt: (algorithm, key, data) => subtle.decrypt(normalizeAesParams(algorithm as AesGcmParams), key, toNodeSource(data)),
     exportKey: subtle.exportKey.bind(subtle),
     generateKey: subtle.generateKey.bind(subtle),
     sign: subtle.sign.bind(subtle),
