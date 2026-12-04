@@ -45,7 +45,7 @@
 
     <!-- 操作按钮 -->
     <div class="card-btns">
-      <button class="btn-p card-btn card-btn-primary" @click.stop="$emit('connect')">
+      <button v-if="canConnect" class="btn-p card-btn card-btn-primary" @click.stop="$emit('connect')">
         <i class="fa-solid fa-terminal"></i>连接
       </button>
       <button class="btn-g card-btn" @click.stop="onCopyIp">
@@ -63,7 +63,9 @@ import { serverService } from '@shared/services/serverService';
 import { useToastStore } from '@shared/stores/toastStore';
 import EnvBadge from '../common/EnvBadge.vue';
 
-const props = defineProps<{ server: Server }>();
+const props = withDefaults(defineProps<{ server: Server; canConnect?: boolean }>(), {
+  canConnect: true,
+});
 defineEmits<{ select: []; delete: []; connect: [] }>();
 
 const toast = useToastStore();

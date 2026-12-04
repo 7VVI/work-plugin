@@ -198,6 +198,9 @@ import type { DbCell, DbObjectKind } from '@protocol/db';
 import { useDbStore, type DbPanelTab } from '@shared/stores/dbStore';
 import { useMiddlewareStore } from '@shared/stores/middlewareStore';
 import { useDialogStore } from '@shared/stores/dialogStore';
+import { useToastStore } from '@shared/stores/toastStore';
+import { useCloudSyncStore } from '@shared/stores/cloudSyncStore';
+import { useRemoteReady } from '../utils/useRemoteReady';
 import { getMiddlewareMeta } from '@shared/types/enums';
 import DbObjectTree from '../components/db/DbObjectTree.vue';
 import DbDataGrid from '../components/db/DbDataGrid.vue';
@@ -212,6 +215,9 @@ const router = useRouter();
 const store = useDbStore();
 const middlewareStore = useMiddlewareStore();
 const dialog = useDialogStore();
+const toast = useToastStore();
+const cloud = useCloudSyncStore();
+const remoteReady = useRemoteReady();
 
 const middlewareId = computed(() => String(route.params.middlewareId ?? ''));
 const record = computed(() => middlewareStore.list.find(item => item.id === middlewareId.value) ?? null);
@@ -389,6 +395,14 @@ watch(middlewareId, (id) => {
 });
 
 onMounted(async () => {
+  // 直接访问 /db/:id 时，子路由的 onMounted 早于 App 读取云端配置，需要先补一次
+  if (!cloud.loaded) await cloud.load();
+  // 没有配置云端时服务端不可达，直接退回到中间件列表，避免进入一个必定报错的工作台
+  if (!remoteReady.value) {
+    toast.error('未配置云端服务，数据库工作台不可用');
+    void router.replace('/middlewares');
+    return;
+  }
   await middlewareStore.load();
   if (!middlewareId.value) return;
   await store.connect(middlewareId.value);

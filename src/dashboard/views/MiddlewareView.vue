@@ -36,7 +36,7 @@
             <EnvBadge :env="mwEnv(m)" />
             <div class="card-actions">
               <button
-                v-if="isDbMiddleware(m.type)"
+                v-if="remoteReady && isDbMiddleware(m.type)"
                 class="ibtn ibtn-sm"
                 title="打开数据库"
                 @click.stop="openDatabase(m.id)"
@@ -112,6 +112,7 @@ import EnvBadge from '../components/common/EnvBadge.vue';
 import GroupSidebar from '../components/common/GroupSidebar.vue';
 import { UNGROUPED_GROUP_ID, matchesGroupFilter } from '@shared/utils/groupFilter';
 import { useRouter } from 'vue-router';
+import { useRemoteReady } from '../utils/useRemoteReady';
 
 function mwMeta(type: string) {
   const meta = getMiddlewareMeta(type as MiddlewareType);
@@ -132,6 +133,8 @@ const store = useMiddlewareStore();
 const toast = useToastStore();
 const dialog = useDialogStore();
 const router = useRouter();
+/** 未配置云端时数据库工作台不可用，打开数据库的入口直接隐藏 */
+const remoteReady = useRemoteReady();
 const formVisible = ref(false);
 const editing = ref<Middleware | null>(null);
 const search = ref('');
@@ -163,6 +166,7 @@ function onCreate() { editing.value = null; formVisible.value = true; }
 function onEdit(m: Middleware) { editing.value = m; formVisible.value = true; }
 
 function openDatabase(id: string) {
+  if (!remoteReady.value) return;
   void router.push(`/db/${id}`);
 }
 

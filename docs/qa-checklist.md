@@ -68,6 +68,14 @@
 - [ ] Right-click on page: "保存当前网站为内部系统" opens dashboard prefilled
 - [ ] Right-click on matched page: "复制当前系统信息" copies to clipboard
 
+## Remote Entries (Cloud Gating)
+- [ ] Without cloud config: server cards and list rows show no "连接" entry
+- [ ] Without cloud config: DB middleware cards show no "打开数据库" entry
+- [ ] Without cloud config: opening `/db/<middlewareId>` directly redirects to the middleware list with a toast
+- [ ] Configure and enable cloud sync: "连接" and "打开数据库" entries appear without reloading the extension
+- [ ] Disable cloud sync: the entries disappear again
+- [ ] Web console (served from the backend): both entries stay visible regardless of cloud config
+
 ## Import/Export
 - [ ] Export Markdown without passwords: passwords are "********"
 - [ ] Export Markdown with passwords: plaintext included

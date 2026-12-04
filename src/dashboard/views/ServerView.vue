@@ -70,7 +70,7 @@
               <td class="col-updated t3">{{ formatRelativeTime(s.updatedAt) }}</td>
               <td class="col-actions">
                 <div class="row-actions-fade">
-                  <button class="ibtn" title="连接" @click.stop="terminalServer = s">
+                  <button v-if="remoteReady" class="ibtn" title="连接" @click.stop="openTerminal(s)">
                     <i class="fa-solid fa-terminal"></i>
                   </button>
                   <button class="ibtn" title="复制 SSH 连接信息" @click.stop="onCopySsh(s)">
@@ -106,9 +106,10 @@
           v-for="s in filteredServers"
           :key="s.id"
           :server="s"
+          :can-connect="remoteReady"
           @select="onSelect(s.id)"
           @delete="onDelete(s.id)"
-          @connect="terminalServer = s"
+          @connect="openTerminal(s)"
         />
         <button
           v-if="filteredServers.length > 0"
@@ -127,7 +128,7 @@
     </div>
 
     <ServerForm :visible="formVisible" :server="editing" :default-group-id="defaultGroupId" @close="formVisible = false" @saved="onSaved" />
-    <ServerTerminal v-if="terminalServer" :server="terminalServer" @close="terminalServer = null" />
+    <ServerTerminal v-if="remoteReady && terminalServer" :server="terminalServer" @close="terminalServer = null" />
   </div>
 </template>
 
@@ -145,6 +146,7 @@ import ServerForm from '../components/server/ServerForm.vue';
 import EnvBadge from '../components/common/EnvBadge.vue';
 import GroupSidebar from '../components/common/GroupSidebar.vue';
 import { UNGROUPED_GROUP_ID, matchesGroupFilter } from '@shared/utils/groupFilter';
+import { useRemoteReady } from '../utils/useRemoteReady';
 
 const ServerTerminal = defineAsyncComponent(() => import('../components/server/ServerTerminal.vue'));
 
@@ -154,6 +156,8 @@ const toast = useToastStore();
 const formVisible = ref(false);
 const editing = ref<Server | null>(null);
 const terminalServer = ref<Server | null>(null);
+/** 未配置云端时 SSH 终端不可用，连接入口直接隐藏 */
+const remoteReady = useRemoteReady();
 const search = ref('');
 const selectedGroupId = ref<string>('all');
 const defaultGroupId = computed(() => (
@@ -188,6 +192,10 @@ const filteredServers = computed(() => {
 function onCreate() { editing.value = null; formVisible.value = true; }
 function onEdit(s: Server) { editing.value = s; formVisible.value = true; }
 function onSelect(id: string) { onEdit(store.list.find(s => s.id === id)!); }
+function openTerminal(s: Server) {
+  if (!remoteReady.value) return;
+  terminalServer.value = s;
+}
 async function onSaved() { formVisible.value = false; await store.load(); }
 
 async function onCopySsh(s: Server) {

@@ -32,6 +32,13 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
   const historyLoading = ref(false);
   const hasMoreHistory = ref(false);
   const hasToken = computed(() => !!config.value?.token);
+  /** 是否已从存储读取过配置（子路由可能早于 App 的 onMounted 渲染） */
+  const loaded = ref(false);
+  /**
+   * 云端是否已配置且启用。SSH 终端、数据库工作台等远程能力全部走服务端，
+   * 没有配置云端时这些入口不可用（与 createSshCloudClient 的校验条件保持一致）。
+   */
+  const remoteReady = computed(() => config.value?.enabled === true && !!config.value?.endpoint);
 
   let stopWatching: (() => void) | null = null;
 
@@ -42,6 +49,7 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
 
   async function load() {
     await refresh();
+    loaded.value = true;
     if (!stopWatching) {
       stopWatching = platform.storage.onChanged((key) => {
         void (async () => {
@@ -177,6 +185,8 @@ export const useCloudSyncStore = defineStore('cloudSync', () => {
     historyLoading,
     hasMoreHistory,
     hasToken,
+    loaded,
+    remoteReady,
     load,
     refresh,
     save,
