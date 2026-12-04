@@ -7,7 +7,7 @@
     <div class="sb-spacer"></div>
     <span class="sb-item">{{ storageLabel }}</span>
     <span class="sb-item sb-clock t2">{{ clock }}</span>
-    <span class="sb-item sb-ver">Dock 1.0.0</span>
+    <span class="sb-item sb-ver">Dock {{ appVersion }}</span>
   </footer>
 </template>
 
@@ -33,6 +33,8 @@ const noteCounts = useNoteCounts();
 
 const clock = ref('--:--:--');
 const storageLabel = isWeb ? '云端数据' : 'chrome.storage.local';
+/** 版本号由构建期注入，避免与 manifest 版本不一致 */
+const appVersion = __APP_VERSION__;
 let timer: number | undefined;
 
 function tick() {

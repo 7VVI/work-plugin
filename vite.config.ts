@@ -3,11 +3,13 @@ import vue from '@vitejs/plugin-vue';
 import { crx } from '@crxjs/vite-plugin';
 import { fileURLToPath, URL } from 'node:url';
 import manifest from './manifest.config';
+import pkg from './package.json';
 
 export default defineConfig(({ command }) => ({
   plugins: [vue(), crx({ manifest })],
   define: {
     __APP_TARGET__: JSON.stringify('extension'),
+    __APP_VERSION__: JSON.stringify(pkg.version),
   },
   resolve: {
     dedupe: ['vue'],

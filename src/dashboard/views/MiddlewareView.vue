@@ -52,7 +52,7 @@
           <!-- 图标 + 名称 -->
           <div class="card-id">
             <span class="card-icon" :style="iconStyle(m)">
-              <i :class="mwMeta(m.type).icon"></i>
+              <i :class="['fa-solid', mwMeta(m.type).icon]"></i>
             </span>
             <div class="card-id-text">
               <div class="card-title-row">
